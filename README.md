@@ -227,6 +227,14 @@ h3image-ncnn-vulkan -p "A red ceramic teapot." --cache-size 0 -o output.jpg
 
 The exact Vulkan path keeps static text conditioning and the FP32 PDD sample on the GPU when memory allows, reducing transfers and command submissions. Online conditioning shares each time embedding across its output heads. CPU and lower-memory paths remain available.
 
+### Reference size
+
+`--reference-short-edge N` sets how references are read: the VAE's short-side minimum (a reference with a shorter side is enlarged to it, one up to the unchanged maximum of 2048 is kept, and one above 2048 is still reduced to it) and the vision encoder's short side (every reference is resized to it); both are 1024 by default. Without the option the preprocessing is unchanged; stderr echoes the value (`reference-short-edge = 1024`) with the other parameters. A reference whose short side is `N` is then read at its own size by both instead of being enlarged to 1024, which gives the transformer fewer reference rows per step: an 832×480 reference read at `--reference-short-edge 480` is 390 rows instead of 1,760. That keeps each GPU dispatch shorter, which matters on GPUs where the driver resets a queue after a 2-second watchdog (Windows' default TdrDelay). The pipeline accepts 64–2048 in steps of 32 (the VAE's minimum, the vision encoder's 16-pixel patches in even grids, and the transformer's even latent grid); the `reference n:` and `workload:` lines on stderr show the sizes in use.
+
+```shell
+h3image-ncnn-vulkan -i images/portrait.jpg -p "Edit <Picture 1> ..." --reference-short-edge 480 -o output.jpg
+```
+
 ### Full Usages
 
 ```console
@@ -243,6 +251,7 @@ Usage: h3image-ncnn-vulkan [options]...
   --ram-budget MiB     process RAM planning budget (0=auto, default)
   --vram-budget MiB    GPU memory planning budget (0=auto, default)
   --rough-mode mode    0=exact, 1=text/2, 2=full/2, 3=freeze (default=0)
+  --reference-short-edge px  short side references are read at, 64-2048 step 32 (default=1024)
   --fixed-modulations 0|1  use precomputed conditioning banks (0=online, default=1)
   --cache-dir path     exact feature cache directory (default=model/.cache/h3image-exact)
   --cache-size MiB     disk cache limit (default=512, 0=disabled)

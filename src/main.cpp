@@ -32,6 +32,7 @@ static void print_usage()
     fprintf(stdout, "  --ram-budget MiB     process RAM planning budget (0=auto, default)\n");
     fprintf(stdout, "  --vram-budget MiB    GPU memory planning budget (0=auto, default)\n");
     fprintf(stdout, "  --rough-mode mode    0=exact, 1=text/2, 2=full/2, 3=freeze (default=0)\n");
+    fprintf(stdout, "  --reference-short-edge px  short side references are read at, 64-2048 step 32 (default=1024)\n");
     fprintf(stdout, "  --fixed-modulations 0|1  use precomputed conditioning banks (0=online, default=1)\n");
     fprintf(stdout, "  --cache-dir path     exact feature cache directory (default=model/.cache/h3image-exact)\n");
     fprintf(stdout, "  --cache-size MiB     disk cache limit (default=512, 0=disabled)\n");
@@ -125,6 +126,22 @@ static int run_main(std::string& error, int argc, char** argv)
                     error = "--rough-mode must be an integer in [0,3]";
                     return 1;
                 }
+                continue;
+            }
+            if (arg == "--reference-short-edge" || arg.find("--reference-short-edge=") == 0)
+            {
+                const auto equal = arg.find('=');
+                if (equal == std::string::npos && i + 1 >= argc)
+                {
+                    error = "missing value for --reference-short-edge";
+                    return 1;
+                }
+                const std::string value = equal == std::string::npos ? argv[++i] : arg.substr(equal + 1);
+                // The VAE short-side minimum and the vision short side; the pipeline validates the value.
+                request.reference_min_short_edge = request.vision_short_edge
+                    = static_cast<int>(parse_integer(error, value, 1, INT_MAX));
+                if (!error.empty())
+                    return 1;
                 continue;
             }
             if (arg == "--ram-budget" || arg == "--vram-budget" || arg.find("--ram-budget=") == 0
@@ -314,7 +331,8 @@ static int run_main(std::string& error, int argc, char** argv)
         }
         std::cerr << "prompt = " << request.prompt << "\noutput-path = " << request.output_image
                   << "\nmodel = " << model << "\nseed = " << request.seed << "\ngpu-id = " << gpu_id
-                  << "\nbatch = " << request.batch << "\nrough-mode = " << config.rough_mode << "\n";
+                  << "\nbatch = " << request.batch << "\nrough-mode = " << config.rough_mode
+                  << "\nreference-short-edge = " << request.vision_short_edge << "\n";
         GenerateTimings timings;
         std::string model_error;
         H3ImagePipeline pipeline;
